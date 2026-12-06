@@ -12,6 +12,7 @@ import { ANCIENT_MEDIEVAL } from '../data-src/curated/ancient-medieval.mjs';
 import { MODERN_OVERLAY } from '../data-src/curated/modern-overlay.mjs';
 import { MODERN_WARS } from '../data-src/curated/modern-wars.mjs';
 import { POLITY_GROUPS, POLITY_TR } from '../data-src/polity-groups.mjs';
+import { OVERRIDES } from '../data-src/overrides.mjs';
 
 const OUT = 'public/data/conflicts';
 fs.mkdirSync(`${OUT}/events`, { recursive: true });
@@ -124,8 +125,11 @@ if (fs.existsSync(WD)) {
   const items = JSON.parse(fs.readFileSync(WD, 'utf8'));
   // Tarih denetimi: adında açık yıl/aralık olan kayıtlarda Wikidata tarihi çelişiyorsa addaki yıl esas alınır;
   // 2026 sonrası bitişler kırpılır; 300 yıldan uzun "savaşlar" elenir (çoğu hatalı ya da şemsiye kayıt).
-  let fixed = 0, dropped = 0;
+  let fixed = 0, dropped = 0, overridden = 0;
   for (const it of items) {
+    // SPARQL tarihleri astronomik sayımda gelir (0 yılı var): -509 = MÖ 510. Tarihsel sayıma çevir.
+    if (it.start != null && it.start <= 0) it.start -= 1;
+    if (it.end != null && it.end <= 0) it.end -= 1;
     const nm = it.en || it.enTitle || '';
     const range = nm.match(/\((\d{3,4})\s*[–-]\s*(\d{2,4})\)/);
     const single = nm.match(/(?:\((\d{4})\)|\s(\d{4})$)/);
@@ -140,7 +144,22 @@ if (fs.existsSync(WD)) {
     if (it.end != null && it.start != null && it.end < it.start) { it.end = it.start; fixed++; }
     if (it.kind === 'war' && it.start != null && it.end != null && it.end - it.start > 300) { it.start = null; dropped++; }
   }
-  console.log(`Wikidata tarih denetimi: ${fixed} düzeltme, ${dropped} kayıt elendi`);
+  // Elle düzeltmeler (data-src/overrides.mjs)
+  for (const it of items) {
+    const o = OVERRIDES[it.id];
+    if (!o) continue;
+    overridden++;
+    if (o.hide) { it.start = null; continue; }
+    if (o.start != null) it.start = o.start;
+    if (o.end != null) it.end = o.end;
+    if (o.coord) it.coord = o.coord;
+    if (o.en) it.en = o.en;
+    if (o.tr) it.tr = o.tr;
+    if (o.wikiEn) it.enTitle = o.wikiEn;
+    if (o.wikiTr) it.trTitle = o.wikiTr;
+    if (o.partOf !== undefined) it.partOf = o.partOf ? [o.partOf] : [];
+  }
+  console.log(`Wikidata tarih denetimi: ${fixed} düzeltme, ${dropped} kayıt elendi, ${overridden} elle düzeltme`);
   const byId = new Map(items.map(i => [i.id, i]));
   const curatedByTitle = new Map([...conflicts.values()].map(c => [c.wiki.en.toLowerCase(), c]));
   const qidToConflict = new Map();

@@ -72,3 +72,30 @@ export function commonsThumb(url: string | undefined, w = 640): string | undefin
   if (url.includes('Special:FilePath')) return url.replace(/^http:/, 'https:') + `?width=${w}`;
   return url;
 }
+
+export interface WikidataInfo { desc: string; links: { lang: string; title: string; url: string }[] }
+const wdCache = new Map<string, Promise<WikidataInfo | null>>();
+/** Wikipedia maddesi olmayan kayıtlar için Wikidata açıklaması ve diğer dillerdeki maddeler */
+export function wikidataInfo(qid: string, lang: Lang): Promise<WikidataInfo | null> {
+  if (!/^Q\d+$/.test(qid)) return Promise.resolve(null);
+  const key = qid + lang;
+  if (!wdCache.has(key)) {
+    wdCache.set(key, (async () => {
+      try {
+        const r = await fetch(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${qid}&props=descriptions|sitelinks&languages=${lang}|en&format=json&origin=*`);
+        if (!r.ok) return null;
+        const e = (await r.json()).entities?.[qid];
+        if (!e) return null;
+        const desc = e.descriptions?.[lang]?.value || e.descriptions?.en?.value || '';
+        const order = [lang, 'en', 'de', 'fr', 'it', 'es', 'ru', 'ar', 'fa', 'el', 'bg', 'sr', 'hu', 'pl', 'zh', 'ja'];
+        const links = Object.values((e.sitelinks || {}) as Record<string, { site: string; title: string }>)
+          .filter(l => /^[a-z-]+wiki$/.test(l.site) && !['commonswiki', 'specieswiki', 'metawiki'].includes(l.site))
+          .map(l => { const lg = l.site.replace(/wiki$/, ''); return { lang: lg, title: l.title, url: `https://${lg}.wikipedia.org/wiki/${encodeURIComponent(l.title.replace(/ /g, '_'))}` }; })
+          .sort((a, b) => (order.indexOf(a.lang) + 1 || 99) - (order.indexOf(b.lang) + 1 || 99))
+          .slice(0, 4);
+        return { desc, links };
+      } catch { return null; }
+    })());
+  }
+  return wdCache.get(key)!;
+}

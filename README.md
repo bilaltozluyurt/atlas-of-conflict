@@ -55,6 +55,20 @@ npm run build
 
 Wikidata'daki muharebelerin yönü **tahmini** olarak hesaplanır: muharebe yeri hangi tarafın topraklarındaysa o taraf savunan sayılır. Ok, öbür tarafın merkezinden muharebe yerine çizilir. Bu oklar haritada kesik ve soluk görünür. Elle doğrulanmış oklar ise düz çizgiyle ve hareketli akışla çizilir.
 
+### Hatalı kayıtları düzeltmek
+
+Her kartta **⚑ Hata bildir** bağlantısı var; GitHub'da kayıt bilgileri doldurulmuş bir bildirim açar.
+Wikidata'dan gelen bir kaydı düzeltmek ya da gizlemek için `data-src/overrides.mjs` dosyasına satır ekle:
+
+```js
+Q55832269: { tr: 'Nika Muharebesi (Sybaris–Kroton)', note: 'MÖ 510; Nika Ayaklanması ile ilgisi yok' },
+Q12345678: { hide: true },                         // tamamen gizle
+Q23456789: { start: 1453, end: 1453, coord: [28.98, 41.01] },
+```
+
+Sonra `npm run data` ve `git push`. Düzeltmeler Wikidata yeniden çekilse de korunur.
+Not: Wikidata SPARQL tarihleri astronomik sayımla gelir (−509 = MÖ 510); derleme bunu otomatik çevirir.
+
 ### UCDP verisini güncellemek
 
 ```bash

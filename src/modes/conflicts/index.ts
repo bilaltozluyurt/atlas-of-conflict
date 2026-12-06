@@ -4,7 +4,8 @@ import type { GeoJSONSource, MapLayerMouseEvent } from 'maplibre-gl';
 import type { AppContext, HudItem, Mode, PolityFocus } from '../../core/types';
 import { extendDict } from '../../core/i18n';
 import { arc, bearing, circle, midpoint, trimEnd } from './geo';
-import { wikiSummary, commonsThumb } from './wiki';
+import { wikiSummary, commonsThumb, wikidataInfo } from './wiki';
+import { reportUrl } from '../../core/config';
 
 type LL = [number, number];
 type Strike = [number, number, LL, LL, number, string]; // y0, y1, from, to, side, label
@@ -81,6 +82,7 @@ extendDict({
   'cf.partOf': { tr: 'Bağlı olduğu savaş', en: 'Part of' },
   'cf.estimated': { tr: 'Ok yönü tahminidir: muharebe yeri hangi tarafın topraklarındaysa o taraf savunan sayıldı.', en: 'Arrow direction is estimated: the side whose territory contains the battle is treated as the defender.' },
   'cf.clearFocus': { tr: 'Odağı kaldır', en: 'Clear focus' },
+  'cf.report': { tr: 'Hata bildir', en: 'Report an error' },
   'cf.noWiki': { tr: 'Bu kaydın Wikipedia maddesi yok.', en: 'This record has no Wikipedia article.' },
   'cf.ucdpOpt': { tr: 'UCDP olayları (1989+)', en: 'UCDP events (1989+)' },
   'cf.lg.ucdp': { tr: 'UCDP olay yoğunluğu (ölüm sayısı)', en: 'UCDP event hotspot (deaths)' },
@@ -659,6 +661,7 @@ export class ConflictMode implements Mode {
               ${c.pol.length ? `<button class="btn ghost cf-borders">${t('pm.showBorders')}</button>` : ''}
               <a class="btn ghost cf-wiki hidden" target="_blank" rel="noopener">${t('cf.wiki')} ↗</a>
             </div>
+            <a class="report-link" target="_blank" rel="noopener" href="${esc(reportUrl(`Veri hatası: ${c.n.en}`, [`Kayıt: ${c.id}${c.qid ? ` (Wikidata ${c.qid})` : ''}${c.ucdp ? ` (UCDP ${c.ucdp})` : ''}`, `Ad: ${c.n.tr || c.n.en}`, `Yıllar: ${c.s} – ${c.e}`]))}">⚑ ${t('cf.report')}</a>
           </div>
         </article>
       </div>`;
@@ -732,8 +735,16 @@ export class ConflictMode implements Mode {
       if (a && ws.url) { a.href = ws.url; a.classList.remove('hidden'); }
     }
     if (curatedSummary && (!ws || lang === 'en')) parts.push(`<p class="muted">${esc(curatedSummary)}</p>`);
-    if (!ws && !curatedSummary) parts.push(`<p class="muted">${this.ctx.t('cf.noWiki')}</p>`);
-    if (!ws && qid) parts.push(`<p><a class="link-btn" href="https://www.wikidata.org/wiki/${encodeURIComponent(qid)}" target="_blank" rel="noopener">Wikidata ↗</a></p>`);
+    if (!ws && qid) {
+      // Wikipedia (TR/EN) maddesi yok → Wikidata açıklaması ve diğer dillerdeki maddeler
+      const info = await wikidataInfo(qid, lang);
+      if ((this.selectedBattle?.id ?? this.selected) !== id) return;
+      if (info?.desc) parts.push(`<p>${esc(info.desc)}</p>`);
+      if (!curatedSummary) parts.push(`<p class="muted">${this.ctx.t('cf.noWiki')}</p>`);
+      const links = [`<a class="link-btn" href="https://www.wikidata.org/wiki/${encodeURIComponent(qid)}" target="_blank" rel="noopener">Wikidata ↗</a>`,
+        ...(info?.links ?? []).map(l => `<a class="link-btn" href="${esc(l.url)}" target="_blank" rel="noopener">Wikipedia (${esc(l.lang)}) ↗</a>`)];
+      parts.push(`<p class="wd-links">${links.join(' · ')}</p>`);
+    } else if (!ws && !curatedSummary) parts.push(`<p class="muted">${this.ctx.t('cf.noWiki')}</p>`);
     sumBox.innerHTML = parts.join('') || '';
   }
 
@@ -753,6 +764,7 @@ export class ConflictMode implements Mode {
             ${parent ? `<div class="kv"><span>${t('cf.partOf')}</span><button class="link-btn cf-parent">${esc(tx(parent.n))}</button></div>` : ''}
             <div class="card-summary"><p class="muted">${t('cf.loading')}</p></div>
             <div class="card-actions"><a class="btn ghost cf-wiki hidden" target="_blank" rel="noopener">${t('cf.wiki')} ↗</a></div>
+            <a class="report-link" target="_blank" rel="noopener" href="${esc(reportUrl(`Veri hatası: ${b.n.en || b.id}`, [`Muharebe: Wikidata ${b.id}`, `Ad: ${b.n.tr || b.n.en}`, `Yıl: ${b.y0}`, `Konum: ${b.at.join(', ')}`]))}">⚑ ${t('cf.report')}</a>
           </div>
         </article>
       </div>`;
