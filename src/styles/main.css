@@ -264,6 +264,8 @@ i.lg-ghost { width: 20px; border-top: 2px dotted #fff; }
   .mode-switch, .top-right { flex: none; }
   .top-right { gap: 5px; }
   .panel-left, .panel-right { grid-column: auto; grid-row: auto; }
+  /* Kapalı panel kaydırılarak gizlenir; taşan kısım zaman çubuğunun üstüne çıkmasın */
+  .workspace { overflow: hidden; }
   .tl-eras { min-width: 0; }
   .brand-text p, .mode-btn span, .mode-btn em { display: none; }
   .brand-text h1 { font-size: 16px; }

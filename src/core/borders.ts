@@ -55,10 +55,11 @@ export class Borders {
       'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 1, 6, 2] as never, 'line-opacity': 0.75, 'line-dasharray': [1, 1.5],
     } });
     m.addLayer({ id: 'hist-labels', type: 'symbol', source: 'hist-labels', layout: {
-      'text-field': ['case', ['all', ['==', ['global-state', 'lang'], 'tr'], ['!=', ['get', 'tr'], '']], ['get', 'tr'], ['get', 'ln']],
+      // Büyük harf dönüşümü burada değil, apply() içinde arayüz diline göre yapılır
+      // (kütüphanenin text-transform'u cihaz dilini kullanır: Türkçe telefonda "REPUBLİC" çıkıyordu)
+      'text-field': ['get', 'U'],
       'text-font': ['Noto Sans Medium'],
       'text-size': ['interpolate', ['linear'], ['zoom'], 1, ['interpolate', ['linear'], ['get', 'a'], 20000, 8, 500000, 10, 4000000, 13], 6, ['interpolate', ['linear'], ['get', 'a'], 20000, 12, 4000000, 18]],
-      'text-transform': 'uppercase',
       'text-letter-spacing': 0.08,
       'text-max-width': 8,
       'symbol-sort-key': ['-', 0, ['get', 'a']],
@@ -70,7 +71,8 @@ export class Borders {
     }, filter: ['>=', ['zoom'], ['interpolate', ['linear'], ['get', 'a'], 8000, 4.2, 60000, 3, 400000, 1.8, 2000000, 0.6]] as FilterSpecification });
   }
 
-  setLang(lang: Lang): void { this.map.setGlobalStateProperty('lang', lang); }
+  private lang: Lang = 'tr';
+  setLang(lang: Lang): void { this.lang = lang; this.map.setGlobalStateProperty('lang', lang); this.signature = null; this.apply(); }
 
   /** Devletler modu: sınırlar daha belirgin */
   setEmphasis(on: boolean): void {
@@ -165,7 +167,8 @@ export class Borders {
     const decorate = (f: F): F => ({ ...f, properties: { ...f.properties, foc: this.focus.has(f.properties.n), chg: this.changed.has(f.properties.n), dim: hasFocus && !this.focus.has(f.properties.n) } as Props });
     (this.map.getSource('hist') as GeoJSONSource).setData({ type: 'FeatureCollection', features: act.map(decorate) });
     const lab = this.current.labels.features.filter(f => f.properties.f <= y && f.properties.t >= y);
-    (this.map.getSource('hist-labels') as GeoJSONSource).setData({ type: 'FeatureCollection', features: lab.map(f => decorate(f as F)) });
+    const upper = (p: Props) => (this.lang === 'tr' && p.tr ? p.tr.toLocaleUpperCase('tr') : p.ln.toLocaleUpperCase('en'));
+    (this.map.getSource('hist-labels') as GeoJSONSource).setData({ type: 'FeatureCollection', features: lab.map(f => { const d = decorate(f as F); (d.properties as Props & { U: string }).U = upper(f.properties); return d; }) });
     this.active = act.map(f => f.properties);
     this.onActiveChange?.();
   }
