@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.cache/
+.wrangler/
+# Ham kaynaklar büyük — işlenmiş çıktı public/data altında depoya girer
+data-src/cliopatria.geojson
+data-src/wikidata/cache/
+data-src/wikidata/conflicts.json
+*.log
+.DS_Store
+
+# Geçici kurulum arşivleri
+_to_delete/

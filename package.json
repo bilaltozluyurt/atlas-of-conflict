@@ -1,0 +1,34 @@
+{
+  "name": "atlas-of-conflict",
+  "version": "0.1.0",
+  "description": "Çatışmalar Atlası — MÖ 2700-2026 dünya savaşları, dönemin sınırları ve saldırı yönleri",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "data:borders": "node scripts/build-borders.mjs data-src/cliopatria.geojson",
+    "data:wikidata": "node scripts/fetch-wikidata.mjs",
+    "data:conflicts": "node scripts/build-conflicts.mjs",
+    "data:validate": "node scripts/validate.mjs",
+    "data": "node scripts/apply-polity-labels.mjs && node scripts/build-cities.mjs && node scripts/build-conflicts.mjs && node scripts/validate.mjs",
+    "data:labels": "node scripts/apply-polity-labels.mjs",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "dependencies": {
+    "maplibre-gl": "^6.21.0",
+    "topojson-client": "^3.1.0"
+  },
+  "devDependencies": {
+    "@types/geojson": "^7946.0.16",
+    "@types/topojson-client": "^3.1.5",
+    "mapshaper": "^0.8.19",
+    "polylabel": "^2.1.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "world-atlas": "^2.0.2",
+    "wrangler": "^4.171.0"
+  },
+  "private": true,
+  "type": "module",
+  "license": "MIT"
+}

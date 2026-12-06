@@ -1,0 +1,56 @@
+// Wikipedia özeti + görseli (tarayıcıdan, CORS destekli REST API). Önce seçili dil, yoksa İngilizce.
+import type { Lang } from '../../core/types';
+
+export interface WikiSummary { title: string; extract: string; image?: string; url: string; lang: Lang }
+
+const cache = new Map<string, Promise<WikiSummary | null>>();
+
+async function rest(lang: string, title: string): Promise<WikiSummary | null> {
+  const r = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}?redirect=true`);
+  if (!r.ok) return null;
+  const j = await r.json();
+  if (j.type === 'disambiguation' || !j.extract) return null;
+  return { title: j.title, extract: j.extract, image: j.thumbnail?.source || j.originalimage?.source, url: j.content_urls?.desktop?.page, lang: lang as Lang };
+}
+
+async function langLink(enTitle: string, to: string): Promise<string | null> {
+  const r = await fetch(`https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(enTitle)}&prop=langlinks&lllang=${to}&redirects=1&format=json&origin=*`);
+  if (!r.ok) return null;
+  const j = await r.json();
+  const pages = j.query?.pages ?? {};
+  for (const p of Object.values(pages) as { langlinks?: { '*': string }[] }[]) if (p.langlinks?.[0]) return p.langlinks[0]['*'];
+  return null;
+}
+
+async function search(lang: string, q: string): Promise<string | null> {
+  const r = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(q)}&limit=1&namespace=0&format=json&origin=*`);
+  if (!r.ok) return null;
+  const j = await r.json();
+  return j?.[1]?.[0] ?? null;
+}
+
+export function wikiSummary(wiki: { en?: string; tr?: string } | undefined, fallbackName: string, lang: Lang): Promise<WikiSummary | null> {
+  const key = `${lang}|${wiki?.en}|${wiki?.tr}|${fallbackName}`;
+  if (!cache.has(key)) {
+    cache.set(key, (async () => {
+      try {
+        const en = wiki?.en || (await search('en', fallbackName));
+        if (lang === 'tr') {
+          const trTitle = wiki?.tr || (en ? await langLink(en, 'tr') : null);
+          if (trTitle) { const s = await rest('tr', trTitle); if (s) return s; }
+        }
+        if (en) { const s = await rest('en', en); if (s) return s; }
+        const found = await search('en', fallbackName);
+        return found ? await rest('en', found) : null;
+      } catch { return null; }
+    })());
+  }
+  return cache.get(key)!;
+}
+
+/** Wikidata P18 → küçük görsel */
+export function commonsThumb(url: string | undefined, w = 640): string | undefined {
+  if (!url) return undefined;
+  if (url.includes('Special:FilePath')) return url.replace(/^http:/, 'https:') + `?width=${w}`;
+  return url;
+}
