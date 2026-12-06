@@ -1,3 +1,4 @@
+import { v } from './version';
 // Uygulama çekirdeği: kabuk (layout), harita, sınırlar, zaman çizelgesi ve mod yönetimi.
 import type { Map as MLMap } from 'maplibre-gl';
 import { createMap } from './map';
@@ -99,7 +100,7 @@ export class App {
         if (payload) setTimeout(() => this.modes.find(m => m.id === id)?.receive?.(payload), 0);
       },
       fetchJSON: <T,>(url: string) => {
-        if (!this.jsonCache.has(url)) this.jsonCache.set(url, fetch(base + url).then(r => { if (!r.ok) throw new Error(url); return r.json(); }));
+        if (!this.jsonCache.has(url)) this.jsonCache.set(url, fetch(v(base + url)).then(r => { if (!r.ok) throw new Error(url); return r.json(); }));
         return this.jsonCache.get(url) as Promise<T>;
       },
     };

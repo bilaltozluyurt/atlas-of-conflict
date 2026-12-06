@@ -1,3 +1,4 @@
+import { v } from './version';
 // Tarihi şehirler: seçili yılda var olan şehirleri o dönemdeki adlarıyla gösterir (ör. Byzantion → Konstantinopolis → İstanbul).
 // Çekirdek katman: bütün modlar paylaşır.
 import type { Map as MLMap, GeoJSONSource } from 'maplibre-gl';
@@ -14,7 +15,7 @@ export class Cities {
   constructor(private map: MLMap, private base: string) {}
 
   async init(): Promise<void> {
-    this.list = await fetch(`${this.base}data/cities.json`).then(r => r.json());
+    this.list = await fetch(v(`${this.base}data/cities.json`)).then(r => r.json());
     const m = this.map;
     m.addSource('cities', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     const minZoom = ['match', ['get', 'r'], 1, 1.4, 2, 2.8, 4.2] as never;

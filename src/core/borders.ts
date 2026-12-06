@@ -1,3 +1,4 @@
+import { v } from './version';
 // Tarihi sınırlar (Cliopatria): yıla göre parça yükler, o yıl aktif devletleri kesik çizgiyle çizer,
 // seçili devletleri (odak) vurgular. Her mod bu katmanı paylaşır.
 import type { Map as MLMap, GeoJSONSource, FilterSpecification } from 'maplibre-gl';
@@ -29,7 +30,7 @@ export class Borders {
   constructor(private map: MLMap, private base: string) {}
 
   async init(): Promise<void> {
-    this.index = await fetch(`${this.base}data/borders/index.json`).then(r => r.json());
+    this.index = await fetch(v(`${this.base}data/borders/index.json`)).then(r => r.json());
     const m = this.map;
     const empty: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
     m.addSource('hist', { type: 'geojson', data: empty, tolerance: 0.5 });
@@ -124,7 +125,7 @@ export class Borders {
 
   private load(file: string): Promise<Chunk> {
     if (!this.cache.has(file)) {
-      const p = fetch(`${this.base}data/borders/${file}`).then(r => r.json() as Promise<Chunk>);
+      const p = fetch(v(`${this.base}data/borders/${file}`)).then(r => r.json() as Promise<Chunk>);
       p.catch(() => this.cache.delete(file));
       this.cache.set(file, p);
       if (this.cache.size > 8) this.cache.delete(this.cache.keys().next().value as string);
