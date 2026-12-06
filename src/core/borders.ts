@@ -19,6 +19,8 @@ export class Borders {
   private signature: string | null = null;
   private year = 0;
   private focus = new Set<string>();
+  private changed = new Set<string>();
+  private emphasis = false;
   private reqId = 0;
   /** O yıl haritada olan devletler (adlar) */
   active: Props[] = [];
@@ -35,13 +37,21 @@ export class Borders {
     const before = 'coast';
     m.addLayer({ id: 'hist-fill', type: 'fill', source: 'hist', paint: {
       'fill-color': paletteExpr,
-      'fill-opacity': ['case', ['boolean', ['get', 'foc'], false], 0.42, ['boolean', ['get', 'dim'], false], 0.05, 0.15],
+      'fill-opacity': ['case', ['boolean', ['get', 'foc'], false], 0.5, ['boolean', ['get', 'chg'], false], 0.42, ['boolean', ['get', 'dim'], false], 0.05, ['==', ['global-state', 'emph'], true], 0.3, 0.15],
     } }, before);
     m.addLayer({ id: 'hist-line', type: 'line', source: 'hist', layout: { 'line-join': 'round' }, paint: {
       'line-color': ['case', ['boolean', ['get', 'foc'], false], '#f4d29a', paletteExpr],
-      'line-opacity': ['case', ['boolean', ['get', 'dim'], false], 0.3, 0.85],
+      'line-opacity': ['case', ['boolean', ['get', 'dim'], false], 0.3, ['==', ['global-state', 'emph'], true], 1, 0.85],
       'line-width': ['interpolate', ['linear'], ['zoom'], 1, ['case', ['boolean', ['get', 'foc'], false], 1.6, 0.8], 6, ['case', ['boolean', ['get', 'foc'], false], 3, 1.6]],
       'line-dasharray': [3, 2],
+    } });
+    // Önceki yılın sınırı (Devletler modu: kazanılan/kaybedilen toprak görünsün)
+    m.addSource('hist-ghost', { type: 'geojson', data: empty, tolerance: 0.5 });
+    m.addLayer({ id: 'hist-chg', type: 'line', source: 'hist', filter: ['boolean', ['get', 'chg'], false], layout: { 'line-join': 'round' }, paint: {
+      'line-color': '#ffd27a', 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 2, 6, 4] as never, 'line-opacity': 0.95, 'line-blur': 0.5,
+    } });
+    m.addLayer({ id: 'hist-ghost', type: 'line', source: 'hist-ghost', layout: { 'line-join': 'round' }, paint: {
+      'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 1, 6, 2] as never, 'line-opacity': 0.75, 'line-dasharray': [1, 1.5],
     } });
     m.addLayer({ id: 'hist-labels', type: 'symbol', source: 'hist-labels', layout: {
       'text-field': ['case', ['all', ['==', ['global-state', 'lang'], 'tr'], ['!=', ['get', 'tr'], '']], ['get', 'tr'], ['get', 'ln']],
@@ -56,13 +66,38 @@ export class Borders {
       'text-color': ['case', ['boolean', ['get', 'foc'], false], '#f8e2b8', 'rgba(226,214,190,0.62)'],
       'text-halo-color': 'rgba(7,11,18,0.85)',
       'text-halo-width': 1.2,
-    }, filter: ['>=', ['zoom'], ['interpolate', ['linear'], ['get', 'a'], 30000, 4.5, 300000, 2.6, 3000000, 0]] as FilterSpecification });
+    }, filter: ['>=', ['zoom'], ['interpolate', ['linear'], ['get', 'a'], 8000, 4.2, 60000, 3, 400000, 1.8, 2000000, 0.6]] as FilterSpecification });
   }
 
   setLang(lang: Lang): void { this.map.setGlobalStateProperty('lang', lang); }
 
+  /** Devletler modu: sınırlar daha belirgin */
+  setEmphasis(on: boolean): void {
+    this.emphasis = on;
+    this.map.setGlobalStateProperty('emph', on);
+    this.map.setPaintProperty('hist-labels', 'text-color', on ? ['case', ['boolean', ['get', 'foc'], false], '#fff1cf', 'rgba(240,228,204,0.9)'] : ['case', ['boolean', ['get', 'foc'], false], '#f8e2b8', 'rgba(226,214,190,0.62)']);
+  }
+
+  /** O yıl sınırı değişen devletler (vurgulu kenar) */
+  setChanged(names: string[]): void { this.changed = new Set(names); this.signature = null; this.apply(); }
+
+  /** Önceki dönemin sınırları (hayalet çizgi) */
+  setGhost(features: GeoJSON.Feature[]): void {
+    (this.map.getSource('hist-ghost') as GeoJSONSource).setData({ type: 'FeatureCollection', features });
+  }
+
+  /** Belirli bir yılda aktif poligonlar (parçayı gerekirse yükler) */
+  async featuresAt(year: number): Promise<F[]> {
+    const last = [...this.index].reverse().find(c => c.count > 0);
+    if (last) year = Math.min(year, last.to);
+    const idx = this.index.find(c => year >= c.from && year <= c.to);
+    if (!idx) return [];
+    const ch = await this.load(idx.file);
+    return ch.polygons.features.filter(f => f.properties.f <= year && f.properties.t >= year);
+  }
+
   setVisible(borders: boolean, labels: boolean): void {
-    for (const id of ['hist-fill', 'hist-line']) this.map.setLayoutProperty(id, 'visibility', borders ? 'visible' : 'none');
+    for (const id of ['hist-fill', 'hist-line', 'hist-chg', 'hist-ghost']) this.map.setLayoutProperty(id, 'visibility', borders ? 'visible' : 'none');
     this.map.setLayoutProperty('hist-labels', 'visibility', borders && labels ? 'visible' : 'none');
   }
 
@@ -126,7 +161,7 @@ export class Borders {
     if (sig === this.signature) return;
     this.signature = sig;
     const hasFocus = this.focus.size > 0;
-    const decorate = (f: F): F => ({ ...f, properties: { ...f.properties, foc: this.focus.has(f.properties.n), dim: hasFocus && !this.focus.has(f.properties.n) } as Props });
+    const decorate = (f: F): F => ({ ...f, properties: { ...f.properties, foc: this.focus.has(f.properties.n), chg: this.changed.has(f.properties.n), dim: hasFocus && !this.focus.has(f.properties.n) } as Props });
     (this.map.getSource('hist') as GeoJSONSource).setData({ type: 'FeatureCollection', features: act.map(decorate) });
     const lab = this.current.labels.features.filter(f => f.properties.f <= y && f.properties.t >= y);
     (this.map.getSource('hist-labels') as GeoJSONSource).setData({ type: 'FeatureCollection', features: lab.map(f => decorate(f as F)) });

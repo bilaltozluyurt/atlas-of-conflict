@@ -10,7 +10,7 @@
     "data:wikidata": "node scripts/fetch-wikidata.mjs",
     "data:conflicts": "node scripts/build-conflicts.mjs",
     "data:validate": "node scripts/validate.mjs",
-    "data": "node scripts/apply-polity-labels.mjs && node scripts/build-cities.mjs && node scripts/build-conflicts.mjs && node scripts/validate.mjs",
+    "data": "node scripts/apply-polity-labels.mjs && node scripts/build-cities.mjs && node scripts/build-polity-rows.mjs && node scripts/build-conflicts.mjs && node scripts/validate.mjs",
     "data:labels": "node scripts/apply-polity-labels.mjs",
     "deploy": "npm run build && wrangler deploy"
   },

@@ -587,6 +587,10 @@ export class ConflictMode implements Mode {
     this.right.querySelectorAll<HTMLElement>('[data-b]').forEach(b => b.addEventListener('click', () => { const x = this.yearBattles.find(v => v.id === b.dataset.b); if (x) this.selectBattle(x); }));
   }
 
+  receive(payload: Record<string, unknown>): void {
+    if (typeof payload.select === 'string' && this.byId.has(payload.select)) this.select(payload.select, true);
+  }
+
   select(id: string | null, fly = false): void {
     this.selected = id;
     this.selectedBattle = null;
@@ -652,6 +656,7 @@ export class ConflictMode implements Mode {
             <div class="card-actions">
               <button class="btn cf-fit">${t('cf.fit')}</button>
               <button class="btn ghost cf-start">${t('cf.goStart')}</button>
+              ${c.pol.length ? `<button class="btn ghost cf-borders">${t('pm.showBorders')}</button>` : ''}
               <a class="btn ghost cf-wiki hidden" target="_blank" rel="noopener">${t('cf.wiki')} ↗</a>
             </div>
           </div>
@@ -660,6 +665,7 @@ export class ConflictMode implements Mode {
     this.right.querySelector('.cf-back')!.addEventListener('click', () => this.select(null));
     this.right.querySelector('.cf-fit')!.addEventListener('click', () => this.fit(c));
     this.right.querySelector('.cf-start')!.addEventListener('click', () => this.ctx.goToYear(c.s));
+    this.right.querySelector('.cf-borders')?.addEventListener('click', () => this.ctx.switchMode('polities', { polities: c.pol }));
     this.right.querySelectorAll<HTMLElement>('[data-year]').forEach(b => b.addEventListener('click', () => this.ctx.goToYear(+b.dataset.year!)));
     this.refreshCardYear();
     if (c.src === 'ucdp') this.right.querySelector('.card-img')?.remove();

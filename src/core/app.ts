@@ -93,6 +93,11 @@ export class App {
         this.store.set(patch);
       },
       flyTo: (c, z) => this.map.flyTo({ center: c, zoom: z ?? Math.max(this.map.getZoom(), 3), speed: 1.2, essential: true }),
+      switchMode: (id, payload) => {
+        this.store.set({ modeId: id });
+        this.activate(id);
+        if (payload) setTimeout(() => this.modes.find(m => m.id === id)?.receive?.(payload), 0);
+      },
       fetchJSON: <T,>(url: string) => {
         if (!this.jsonCache.has(url)) this.jsonCache.set(url, fetch(base + url).then(r => { if (!r.ok) throw new Error(url); return r.json(); }));
         return this.jsonCache.get(url) as Promise<T>;
@@ -105,6 +110,8 @@ export class App {
     });
 
     for (const m of this.modes.filter(m => !m.disabled)) await m.init(this.ctx);
+    // Devlet adları ve şehirler mod katmanlarının üstünde: etiket çakışmasında öncelik onlarda
+    for (const id of ['hist-ghost', 'hist-labels', 'cities-dot', 'cities-label']) this.map.moveLayer(id);
     this.renderModeSwitch();
     this.activate(this.store.get().modeId);
 
@@ -174,6 +181,7 @@ export class App {
     this.timeline.refreshDensity();
     this.renderLegend();
     this.renderModeSwitch();
+    if (this.ctx) this.renderHud();
   }
 
   private applyLayerVisibility(): void {

@@ -5,6 +5,7 @@ MÖ 2700'den 2026'ya kadar dünyadaki savaşları gösteren etkileşimli bir atl
 - **Zaman:** çağ seçici (Tunç Çağı → Günümüz) + çağ içinde yakınlaştırma (tekerlek) ve kaydırma (alt şeridi sürükle). Klavye: `←` `→` adım (`Shift` ile 10 yıl), `Boşluk` oynat.
 - **Sol panel:** savaş ya da devlet arama (ör. *Bizans* → bütün askeri tarihi), tür ve bölge filtresi, gösterim seçenekleri.
 - **Sağ panel:** o yıl süren çatışmalar ve seçili savaşın kartı (taraflar, başlatan taraf, o yılki hamleler, önemli olaylar, Wikipedia özeti ve görseli).
+- **Devletler modu:** yıl yıl sınır değişimleri (kuruldu / genişledi / küçüldü / sona erdi), bir önceki yılın sınırı hayalet çizgiyle, devlet kartında toprak grafiği ve sınır geçmişi; her değişimin yanında ilgili savaş → tek tıkla Çatışma modunda açılır.
 - **Harita:** düz harita ya da küre (sağ üstteki tuş), TR/EN dil seçimi, paylaşılabilir bağlantı (`#y=1453`).
 
 ## Kurulum
@@ -98,7 +99,8 @@ src/
     timeline.ts         çağ seçici + yakınlaştırma + histogram + oynatma
     types.ts            Mode arayüzü (çekirdek ↔ mod sözleşmesi)
   modes/
-    conflicts/          ← bu sürüm: halkalar, oklar, filtreler, kartlar
+    conflicts/          ← savaşlar: cephe alanları, oklar, muharebeler, UCDP olayları, kartlar
+    polities/           ← devletler: sınır değişimleri, hayalet sınır, devlet kartı
     languages/          ← sonraki sürüm için yer tutucu ("Yakında")
 scripts/                veri hattı (Node)
 data-src/               elle yazılan veri + ham kaynaklar

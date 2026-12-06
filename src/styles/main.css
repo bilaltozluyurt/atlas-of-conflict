@@ -188,6 +188,38 @@ i.arrow-mini::after { content: ''; position: absolute; right: -3px; top: -3px; b
 .btn.ghost { background: transparent; border-color: var(--border-subtle); color: var(--text-secondary); }
 .btn:hover { border-color: var(--accent); color: var(--accent); }
 
+/* ── Devletler modu ── */
+i.lg-chg { width: 20px; height: 0; border-top: 3px solid #ffd27a; box-shadow: 0 0 6px #ffd27a; }
+i.lg-ghost { width: 20px; border-top: 2px dotted #fff; }
+.pm-nav { display: flex; gap: 6px; margin: 8px 0 10px; }
+.pm-nav .btn { flex: 1; padding: 6px 8px; font-size: 12px; }
+.chg-list, .pm-history, .alive-list { list-style: none; }
+.chg-item { border-bottom: 1px solid var(--border-subtle); padding: 6px 0; }
+.chg-main { width: 100%; display: grid; grid-template-columns: 18px 1fr auto; grid-template-areas: 'i n d' 'i k k'; column-gap: 8px; text-align: left; padding: 3px 2px; border-radius: 6px; }
+.chg-main:hover { background: var(--bg-hover); }
+.chg-icon { grid-area: i; font-style: normal; font-size: 13px; padding-top: 1px; }
+.chg-name { grid-area: n; font-weight: 600; font-size: 13px; }
+.chg-kind { grid-area: k; font-size: 11px; color: var(--text-muted); }
+.chg-main em { grid-area: d; font-style: normal; font-size: 11px; }
+.rel-chip { display: inline-flex; align-items: center; gap: 5px; margin: 4px 4px 0 26px; padding: 3px 8px; border-radius: 999px; font-size: 11.5px; color: #ffc6b3; border: 1px solid rgba(255,107,61,0.4); background: rgba(255,107,61,0.08); text-align: left; }
+.rel-chip:hover { border-color: var(--attack); color: #fff; }
+.rel-chip .mono { font-size: 10px; color: var(--text-muted); }
+.alive-list { margin-top: 8px; max-height: 58vh; overflow-y: auto; }
+.alive-list button { width: 100%; display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: 8px; text-align: left; padding: 5px 4px; border-radius: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.alive-list button:hover, .alive-list button.on { background: var(--bg-hover); color: var(--text-primary); }
+.alive-list em { font-style: normal; font-size: 10.5px; color: var(--text-muted); }
+.spark { width: 100%; height: 70px; margin-top: 12px; display: block; }
+.spark-axis { display: flex; justify-content: space-between; font-size: 10px; color: var(--text-muted); }
+.pm-history li { border-bottom: 1px solid var(--border-subtle); padding: 3px 0 5px; }
+.pm-history li.now { background: rgba(226,183,114,0.08); border-radius: 6px; }
+.pm-hy { width: 100%; display: grid; grid-template-columns: 62px 16px 1fr auto; gap: 6px; align-items: center; text-align: left; padding: 4px; font-size: 12.5px; color: var(--text-secondary); }
+.pm-hy:hover { color: var(--text-primary); }
+.pm-hy .mono { color: var(--accent); font-size: 11px; }
+.pm-hy i { font-style: normal; }
+.pm-hy em { font-style: normal; font-size: 11px; color: var(--text-muted); }
+.pm-history .rel-chip { margin-left: 70px; }
+.pm-img { width: 100%; max-height: 170px; object-fit: cover; border-radius: 8px; margin-bottom: 8px; }
+
 /* ── Zaman çizelgesi ── */
 .timeline { border-top: 1px solid var(--border-subtle); background: linear-gradient(180deg, #080c14, #060910); padding: 8px 14px 4px; display: flex; flex-direction: column; gap: 6px; z-index: 4; user-select: none; }
 .tl-row { display: flex; align-items: center; gap: 10px; }

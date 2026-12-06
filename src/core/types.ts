@@ -51,6 +51,8 @@ export interface AppContext {
   goToYear: (y: number, opts?: { era?: boolean }) => void;
   flyTo: (center: [number, number], zoom?: number) => void;
   fetchJSON: <T = unknown>(url: string) => Promise<T>;
+  /** Başka bir moda geç ve ona yük gönder (ör. { select: 'world-war-2' } ya da { polity: 'Ottoman Empire' }) */
+  switchMode: (id: string, payload?: Record<string, unknown>) => void;
 }
 
 export interface Mode {
@@ -71,4 +73,6 @@ export interface Mode {
   hud(year: number): HudItem[];
   /** Haritada gösterilecek lejant (HTML) */
   legend(): string;
+  /** Başka bir moddan gelen yönlendirme */
+  receive?(payload: Record<string, unknown>): void;
 }
