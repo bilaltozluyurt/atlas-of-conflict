@@ -109,6 +109,8 @@ export class App {
     this.activate(this.store.get().modeId);
 
     this.store.subscribe((s, ch) => this.onChange(s, ch));
+    // Mobilde haritaya dokununca sol çekmece kapansın
+    this.map.on('click', () => { if (window.innerWidth <= 900 && this.store.get().leftOpen) this.store.set({ leftOpen: false }); });
     this.applyLayerVisibility();
     this.applyPanels();
     await this.borders.setYear(this.store.get().year);

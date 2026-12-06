@@ -11,3 +11,6 @@ data-src/wikidata/conflicts.json
 
 # Geçici kurulum arşivleri
 _to_delete/
+
+# UCDP ham dosyaları (büyük)
+data-src/ucdp/raw/

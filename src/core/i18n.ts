@@ -23,7 +23,7 @@ const DICT: Record<string, I18nText> = {
   'era.ce': { tr: 'MS', en: 'CE' },
   'panel.left': { tr: 'Arama ve filtre paneli', en: 'Search & filter panel' },
   'panel.right': { tr: 'Çatışma paneli', en: 'Conflict panel' },
-  'attrib': { tr: 'Sınırlar: Cliopatria (Seshat, CC BY 4.0) · Kıyı/ülke: Natural Earth · Metin ve görseller: Wikipedia / Wikimedia Commons', en: 'Borders: Cliopatria (Seshat, CC BY 4.0) · Coast/countries: Natural Earth · Text & images: Wikipedia / Wikimedia Commons' },
+  'attrib': { tr: 'Sınırlar: Cliopatria (Seshat, CC BY 4.0) · Çatışmalar: Wikidata, UCDP (CC BY 4.0) · Kıyı/ülke: Natural Earth · Metin ve görseller: Wikipedia / Wikimedia Commons', en: 'Borders: Cliopatria (Seshat, CC BY 4.0) · Conflicts: Wikidata, UCDP (CC BY 4.0) · Coast/countries: Natural Earth · Text & images: Wikipedia / Wikimedia Commons' },
 };
 
 export function translate(lang: Lang, key: string, vars?: Record<string, string | number>): string {

@@ -38,6 +38,7 @@ npm run deploy
 | [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria) (Seshat) | MÖ 3400 – 2024 arası yıllık devlet sınırları; her devletin Wikidata kimliği | CC BY 4.0 |
 | Elle doğrulanmış çekirdek (`data-src/curated`) | 245 savaş: taraflar, başlatan taraf, yıla göre saldırı okları | — |
 | [Wikidata](https://www.wikidata.org) | Savaş, muharebe ve kuşatma kayıtları; katılımcılar; görsel; TR/EN Wikipedia başlıkları | CC0 |
+| [UCDP](https://ucdp.uu.se/downloads/) — GED v26.1, Candidate v26.0.10, UCDP/PRIO ACD v26.1 | 1946–2026 çatışmalar; 1989 sonrası olaylar koordinat ve kayıp sayısıyla | CC BY 4.0 |
 | Wikipedia REST API | Kart özeti ve görseli (tarayıcıda, anlık) | CC BY-SA |
 | Natural Earth / world-atlas | Kara ve günümüz sınırları | Kamu malı |
 
@@ -52,6 +53,17 @@ npm run build
 ```
 
 Wikidata'daki muharebelerin yönü **tahmini** olarak hesaplanır: muharebe yeri hangi tarafın topraklarındaysa o taraf savunan sayılır. Ok, öbür tarafın merkezinden muharebe yerine çizilir. Bu oklar haritada kesik ve soluk görünür. Elle doğrulanmış oklar ise düz çizgiyle ve hareketli akışla çizilir.
+
+### UCDP verisini güncellemek
+
+```bash
+node scripts/fetch-ucdp.mjs   # resmi CSV'leri indirir, olayları 0,5° hücrelere toplar → data-src/ucdp/ucdp.json
+npm run data
+```
+
+UCDP saldıran tarafı kodlamaz; olaylar ok olarak değil, kayıpla orantılı noktalar olarak gösterilir. Yalnızca ülke düzeyinde konumlanmış olaylar (ülke merkezine düşenler) elenir. 1989 öncesi kayıtlarda alan, çatışmanın geçtiği ülkedir. Çekirdek savaşla aynı ülkede, yakın konumda ve örtüşen yıllarda olan UCDP çatışmaları ayrı kayıt açılmadan o savaşa bağlanır.
+
+Atıf: Davies, Pettersson & Öberg (2026), *Journal of Peace Research*; Sundberg & Melander (2013); Gleditsch vd. (2002).
 
 ### Sınırları yeniden üretmek (isteğe bağlı)
 

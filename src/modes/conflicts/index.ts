@@ -14,7 +14,9 @@ export interface Conflict {
   at: LL; r: number; att: number; ongoing?: boolean; sides: Side[]; wiki: { en?: string; tr?: string }; img?: string;
   cas?: string; sum?: string; ev?: [number, string][]; cur: 0 | 1; note?: string; pol: string[]; k: Strike[];
   h: LL[][]; // cephe alanları (gerçek muharebe yerlerinin tamponlanmış dışbükey örtüleri)
+  ys?: number[]; src?: string; ucdp?: string; dead?: number; int?: number; // UCDP alanları
 }
+interface UcdpCell { k: 'u'; c: string; y0: number; y1: number; at: LL; d: number; n: number; a: string; b: string; w: string }
 interface Battle {
   k: 'b'; id: string; c: string | null; y0: number; y1: number; at: LL; n: { en: string; tr: string };
   wiki: { en?: string; tr?: string }; img?: string; p: string[]; f?: LL; att?: string; def?: string;
@@ -79,6 +81,20 @@ extendDict({
   'cf.partOf': { tr: 'Bağlı olduğu savaş', en: 'Part of' },
   'cf.estimated': { tr: 'Ok yönü tahminidir: muharebe yeri hangi tarafın topraklarındaysa o taraf savunan sayıldı.', en: 'Arrow direction is estimated: the side whose territory contains the battle is treated as the defender.' },
   'cf.clearFocus': { tr: 'Odağı kaldır', en: 'Clear focus' },
+  'cf.noWiki': { tr: 'Bu kaydın Wikipedia maddesi yok.', en: 'This record has no Wikipedia article.' },
+  'cf.ucdpOpt': { tr: 'UCDP olayları (1989+)', en: 'UCDP events (1989+)' },
+  'cf.lg.ucdp': { tr: 'UCDP olay yoğunluğu (ölüm sayısı)', en: 'UCDP event hotspot (deaths)' },
+  'cf.deaths': { tr: '{n} ölü', en: '{n} deaths' },
+  'cf.events': { tr: '{n} olay', en: '{n} events' },
+  'cf.ucdpSrc': { tr: 'UCDP', en: 'UCDP' },
+  'cf.ucdpDead': { tr: 'UCDP kayıtlı ölüm (1989 sonrası)', en: 'UCDP recorded deaths (since 1989)' },
+  'cf.ucdpYear': { tr: '{y} yılında kayıtlı ölüm', en: 'Recorded deaths in {y}' },
+  'cf.intensity': { tr: 'Yoğunluk', en: 'Intensity' },
+  'cf.int2': { tr: 'Savaş (yılda ≥1.000 ölüm)', en: 'War (≥1,000 deaths/year)' },
+  'cf.int1': { tr: 'Küçük çatışma (yılda 25–999 ölüm)', en: 'Minor conflict (25–999 deaths/year)' },
+  'cf.activeYears': { tr: 'Aktif yıllar', en: 'Active years' },
+  'cf.ucdpLink': { tr: 'UCDP sayfası', en: 'UCDP page' },
+  'cf.ucdpNote': { tr: 'UCDP saldıran tarafı kodlamaz; olaylar yön değil yer ve kayıp olarak gösterilir. 1989 öncesi kayıtlarda alan, çatışmanın geçtiği ülkedir.', en: 'UCDP does not code an initiator; events show location and deaths, not direction. Before 1989 the area is the country where the conflict took place.' },
 });
 
 const centroid = (ring: LL[]): LL => { let x = 0, y = 0; for (const p of ring) { x += p[0]; y += p[1]; } return [x / ring.length, y / ring.length]; };
@@ -100,6 +116,9 @@ export class ConflictMode implements Mode {
   private polTr = new Map<string, string>();
   private evIndex: { from: number; to: number; file: string; count: number }[] = [];
   private battles: Battle[] = [];
+  private ucdpCells: UcdpCell[] = [];
+  private yearUcdp: UcdpCell[] = [];
+  private showUcdp = true;
   private battleFile = '';
   private baseDensity = new Map<number, number>();
   private wdCount = 0;
@@ -143,7 +162,7 @@ export class ConflictMode implements Mode {
   private addLayers(): void {
     const m = this.ctx.map;
     const empty: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
-    for (const id of ['cf-halo', 'cf-center', 'cf-arrows', 'cf-heads', 'cf-battles', 'cf-arrow-labels', 'cf-area-labels']) m.addSource(id, { type: 'geojson', data: empty });
+    for (const id of ['cf-halo', 'cf-center', 'cf-arrows', 'cf-heads', 'cf-battles', 'cf-arrow-labels', 'cf-area-labels', 'cf-ucdp']) m.addSource(id, { type: 'geojson', data: empty });
 
     // Ok ucu (SDF → renk veriye göre)
     const size = 48, cv = document.createElement('canvas');
@@ -176,6 +195,11 @@ export class ConflictMode implements Mode {
       'icon-size': ['interpolate', ['linear'], ['zoom'], 1, ['case', ['==', ['get', 'g'], 1], 0.45, 0.6], 5, ['case', ['==', ['get', 'g'], 1], 0.75, 1.05]] as never,
     }, paint: { 'icon-color': arrowColor, 'icon-opacity': arrowOpacity, 'icon-halo-color': 'rgba(5,8,14,0.9)', 'icon-halo-width': 1.5 } });
 
+    m.addLayer({ id: 'cf-ucdp', type: 'circle', source: 'cf-ucdp', paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['min', 14, ['+', 1.5, ['*', 0.12, ['sqrt', ['get', 'd']]]]], 6, ['min', 34, ['+', 3, ['*', 0.35, ['sqrt', ['get', 'd']]]]]] as never,
+      'circle-color': typeColor, 'circle-opacity': ['case', dim, 0.08, 0.38] as never, 'circle-stroke-color': typeColor, 'circle-stroke-width': 0.8,
+      'circle-stroke-opacity': ['case', dim, 0.15, 0.85] as never,
+    } });
     m.addLayer({ id: 'cf-battles', type: 'circle', source: 'cf-battles', paint: {
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 2.5, 6, 6] as never, 'circle-color': '#fde6c4', 'circle-opacity': ['case', dim, 0.25, 0.9] as never,
       'circle-stroke-color': ['case', ['has', 'f'], ATTACK, '#b48a55'] as never, 'circle-stroke-width': 1.5,
@@ -198,16 +222,17 @@ export class ConflictMode implements Mode {
 
     // Etkileşim
     this.popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, className: 'cf-pop', offset: 12 });
-    const hoverLayers = ['cf-center', 'cf-halo-fill', 'cf-battles', 'cf-arrow'];
+    const hoverLayers = ['cf-center', 'cf-halo-fill', 'cf-battles', 'cf-arrow', 'cf-ucdp'];
     for (const id of hoverLayers) {
       m.on('mousemove', id, (e: MapLayerMouseEvent) => this.onHover(e));
       m.on('mouseleave', id, () => { m.getCanvas().style.cursor = ''; this.popup.remove(); });
     }
     m.on('click', e => {
-      const f = m.queryRenderedFeatures(e.point, { layers: ['cf-battles', 'cf-center', 'cf-arrow', 'cf-halo-fill'] })[0];
+      const f = m.queryRenderedFeatures(e.point, { layers: ['cf-battles', 'cf-center', 'cf-arrow', 'cf-ucdp', 'cf-halo-fill'] })[0];
       if (!f) return;
       const p = f.properties as Record<string, string>;
       if (f.layer.id === 'cf-battles') { const b = this.yearBattles.find(x => x.id === p.id); if (b) this.selectBattle(b); }
+      else if (f.layer.id === 'cf-ucdp') this.select(p.cid, false);
       else this.select(p.cid || p.id);
     });
   }
@@ -223,6 +248,10 @@ export class ConflictMode implements Mode {
     if (f.layer.id === 'cf-battles') {
       const b = this.yearBattles.find(x => x.id === p.id);
       if (b) html = `<b>${esc(tx(b.n) || b.id)}</b><span>${formatYear(b.y0)}${b.att ? ` · ${esc(b.att)} → ${esc(b.def || '')}` : ''}</span>`;
+    } else if (f.layer.id === 'cf-ucdp') {
+      const c = this.byId.get(p.cid);
+      const fmt = (n: number) => n.toLocaleString(this.ctx.store.get().lang === 'tr' ? 'tr-TR' : 'en-US');
+      html = `<b>${esc(p.w || (c ? tx(c.n) : ''))}</b><span>${this.ctx.t('cf.deaths', { n: fmt(+p.d) })} · ${this.ctx.t('cf.events', { n: fmt(+p.n) })}</span><span>${esc(p.a)} – ${esc(p.b)}</span>`;
     } else if (f.layer.id === 'cf-arrow') {
       const c = this.byId.get(p.cid);
       html = `<b>${esc(p.tip || p.l || (c ? tx(c.n) : ''))}</b><span>${c ? esc(tx(c.n)) : ''}</span>`;
@@ -249,7 +278,7 @@ export class ConflictMode implements Mode {
     const d = new Map<number, number>();
     for (const c of this.all) {
       if (!this.passes(c, focus)) continue;
-      for (let y = c.s; y <= Math.min(c.e, 2026); y++) d.set(y, (d.get(y) ?? 0) + (c.cur ? 3 : 1));
+      for (const y of c.ys ?? Array.from({ length: Math.max(0, Math.min(c.e, 2026) - c.s + 1) }, (_, i) => c.s + i)) d.set(y, (d.get(y) ?? 0) + (c.cur ? 3 : 1));
     }
     return d;
   }
@@ -271,6 +300,7 @@ export class ConflictMode implements Mode {
         <span class="lg-item"><i class="arrow" style="--c:${ATTACK}"></i>${t('cf.lg.attack')}</span>
         <span class="lg-item"><i class="arrow" style="--c:${COUNTER}"></i>${t('cf.lg.counter')}</span>
         <span class="lg-item"><i class="arrow dashed" style="--c:${GUESS}"></i>${t('cf.lg.guess')}</span>
+        <span class="lg-item"><i class="ucdp-dot"></i>${t('cf.lg.ucdp')}</span>
       </div>
       <div class="lg-row">
         <span class="lg-item"><i class="border-hist"></i>${t('cf.lg.borders')}</span>
@@ -297,7 +327,7 @@ export class ConflictMode implements Mode {
   }
 
   private setVisibility(v: boolean): void {
-    for (const l of ['cf-halo-fill', 'cf-halo-line', 'cf-area-labels', 'cf-arrow-casing', 'cf-arrow', 'cf-arrow-guess', 'cf-arrow-flow', 'cf-heads', 'cf-battles', 'cf-center-glow', 'cf-center', 'cf-arrow-labels', 'cf-labels'])
+    for (const l of ['cf-halo-fill', 'cf-halo-line', 'cf-area-labels', 'cf-ucdp', 'cf-arrow-casing', 'cf-arrow', 'cf-arrow-guess', 'cf-arrow-flow', 'cf-heads', 'cf-battles', 'cf-center-glow', 'cf-center', 'cf-arrow-labels', 'cf-labels'])
       this.ctx.map.setLayoutProperty(l, 'visibility', v ? 'visible' : 'none');
   }
 
@@ -306,7 +336,7 @@ export class ConflictMode implements Mode {
     void this.loadBattles(year);
     const focus = this.focusMembers();
     const { tx } = this.ctx;
-    this.activeList = this.all.filter(c => c.s <= year && c.e >= year && this.passes(c, focus))
+    this.activeList = this.all.filter(c => (c.ys ? c.ys.includes(year) : c.s <= year && c.e >= year) && this.passes(c, focus))
       .sort((a, b) => (b.cur - a.cur) || (b.r - a.r));
     const hasSel = !!this.selected;
     const isSel = (id: string | null) => hasSel && id === this.selected;
@@ -356,9 +386,22 @@ export class ConflictMode implements Mode {
         }
       }
     }
+    // UCDP olay hücreleri (yön yok: yer + kayıp)
+    this.yearUcdp = [];
+    const ucdp: GeoJSON.Feature[] = [];
+    if (this.showUcdp) {
+      const ids = new Map(this.activeList.map(c => [c.id, c]));
+      for (const u of this.ucdpCells) {
+        if (u.y0 !== year) continue;
+        const c = ids.get(u.c);
+        if (!c) continue; // filtre dışı çatışma
+        this.yearUcdp.push(u);
+        ucdp.push({ type: 'Feature', properties: { cid: u.c, ty: c.ty, d: u.d, n: u.n, a: u.a, b: u.b, w: u.w, dim: dimOf(u.c) }, geometry: { type: 'Point', coordinates: u.at } });
+      }
+    }
     this.strikeCount = strikes;
     const set = (id: string, f: GeoJSON.Feature[]) => (this.ctx.map.getSource(id) as GeoJSONSource).setData({ type: 'FeatureCollection', features: f });
-    set('cf-halo', halos); set('cf-center', centers); set('cf-arrows', arrows); set('cf-heads', heads); set('cf-battles', battles); set('cf-arrow-labels', labels); set('cf-area-labels', areaLabels);
+    set('cf-halo', halos); set('cf-center', centers); set('cf-arrows', arrows); set('cf-heads', heads); set('cf-battles', battles); set('cf-arrow-labels', labels); set('cf-area-labels', areaLabels); set('cf-ucdp', ucdp);
 
     if (!this.selected && !this.selectedBattle) this.renderList();
     else this.refreshCardYear();
@@ -377,10 +420,11 @@ export class ConflictMode implements Mode {
     const idx = this.evIndex.find(c => year >= c.from && year <= c.to);
     if (!idx || idx.file === this.battleFile) return;
     this.battleFile = idx.file;
-    if (!idx.count) { this.battles = []; return; }
-    const data = await this.ctx.fetchJSON<Battle[]>(`data/conflicts/events/${idx.file}`);
+    if (!idx.count) { this.battles = []; this.ucdpCells = []; return; }
+    const data = await this.ctx.fetchJSON<(Battle | UcdpCell)[]>(`data/conflicts/events/${idx.file}`);
     if (this.battleFile !== idx.file) return;
-    this.battles = data.filter(e => e.k === 'b');
+    this.battles = data.filter((e): e is Battle => e.k === 'b');
+    this.ucdpCells = data.filter((e): e is UcdpCell => e.k === 'u');
     this.update(this.ctx.store.get().year);
   }
 
@@ -413,6 +457,7 @@ export class ConflictMode implements Mode {
           <label class="check"><input type="checkbox" data-opt="showArrows" ${this.showArrows ? 'checked' : ''}/><span>${t('cf.arrows')}</span></label>
           <label class="check"><input type="checkbox" data-opt="showBattles" ${this.showBattles ? 'checked' : ''}/><span>${t('cf.battles')}</span></label>
           <label class="check"><input type="checkbox" data-opt="showGuessed" ${this.showGuessed ? 'checked' : ''}/><span>${t('cf.guessed')}</span></label>
+          <label class="check"><input type="checkbox" data-opt="showUcdp" ${this.showUcdp ? 'checked' : ''}/><span>${t('cf.ucdpOpt')}</span></label>
         </section>
         <p class="data-note">${t('cf.data', { c: this.all.filter(c => c.cur).length, w: this.wdCount })}</p>
       </div>`;
@@ -588,7 +633,7 @@ export class ConflictMode implements Mode {
         <article class="card" style="--c:${ty?.color}">
           <div class="card-img loading"></div>
           <div class="card-body">
-            <div class="card-kicker"><span class="badge" style="--c:${ty?.color}">${tx(ty)}</span>${c.reg ? `<span>${esc(c.reg)}</span>` : ''}<span class="src ${c.cur ? 'cur' : ''}">${t(c.cur ? 'cf.curated' : 'cf.wikidata')}</span></div>
+            <div class="card-kicker"><span class="badge" style="--c:${ty?.color}">${tx(ty)}</span>${c.reg ? `<span>${esc(c.reg)}</span>` : ''}<span class="src ${c.cur ? 'cur' : ''}">${t(c.cur ? 'cf.curated' : c.src === 'ucdp' ? 'cf.ucdpSrc' : 'cf.wikidata')}</span></div>
             <h2>${esc(tx(c.n))}</h2>
             ${lang === 'tr' && c.n.tr && c.n.en !== c.n.tr ? `<div class="card-alt">${esc(c.n.en)}</div>` : ''}
             <div class="card-years mono">${formatYear(c.s)}${c.e !== c.s ? ' – ' + (c.ongoing ? t('cf.ongoing') : formatYear(c.e)) : ''}</div>
@@ -598,7 +643,8 @@ export class ConflictMode implements Mode {
                 <div class="side-name">${esc(this.sideName(s))}</div>
               </div>`).join('<div class="vs">vs</div>')}</div>` : ''}
             ${c.cas ? `<div class="kv"><span>${t('cf.casualties')}</span><b>${esc(c.cas)}</b></div>` : ''}
-            <div class="card-summary"><p class="muted">${t('cf.loading')}</p></div>
+            ${this.ucdpBlock(c)}
+            ${c.src === 'ucdp' ? '' : `<div class="card-summary"><p class="muted">${t('cf.loading')}</p></div>`}
             <div class="card-year-moves"></div>
             ${ev.length ? `<h4>${t('cf.keyEvents')}</h4><ul class="events">${ev.map(([y, txt]) => `<li><button data-year="${y}"><span class="mono">${formatYear(y)}</span><span>${esc(txt)}</span></button></li>`).join('')}</ul>` : ''}
             ${moves.length ? `<h4>${t('cf.moves')}</h4><ul class="moves">${moves.map(k => `<li><button data-year="${k[0]}"><span class="mono">${formatYear(k[0])}</span><i class="arrow-mini" style="--c:${k[4] === c.att ? ATTACK : COUNTER}"></i><span>${esc(k[5] || '—')}</span></button></li>`).join('')}</ul>` : ''}
@@ -616,7 +662,27 @@ export class ConflictMode implements Mode {
     this.right.querySelector('.cf-start')!.addEventListener('click', () => this.ctx.goToYear(c.s));
     this.right.querySelectorAll<HTMLElement>('[data-year]').forEach(b => b.addEventListener('click', () => this.ctx.goToYear(+b.dataset.year!)));
     this.refreshCardYear();
-    void this.fillWiki(c.id, c.wiki, c.n.en, c.img, c.sum);
+    if (c.src === 'ucdp') this.right.querySelector('.card-img')?.remove();
+    else void this.fillWiki(c.id, c.wiki, c.n.en, c.img, c.sum, !!c.cur, c.qid);
+  }
+
+  private ucdpBlock(c: Conflict): string {
+    if (!c.ucdp) return '';
+    const { t } = this.ctx;
+    const lang = this.ctx.store.get().lang;
+    const fmt = (n: number) => n.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-US');
+    const ranges: string[] = [];
+    if (c.ys?.length) {
+      let a = c.ys[0], b = a;
+      for (const y of c.ys.slice(1).concat([NaN])) { if (y === b + 1) b = y; else { ranges.push(a === b ? `${a}` : `${a}–${b}`); a = b = y; } }
+    }
+    return `
+      ${c.int ? `<div class="kv"><span>${t('cf.intensity')}</span><b>${t(c.int >= 2 ? 'cf.int2' : 'cf.int1')}</b></div>` : ''}
+      ${c.dead ? `<div class="kv"><span>${t('cf.ucdpDead')}</span><b>${fmt(c.dead)}</b></div>` : ''}
+      ${ranges.length ? `<div class="kv"><span>${t('cf.activeYears')}</span><b class="mono">${ranges.join(', ')}</b></div>` : ''}
+      <div class="kv ucdp-year"></div>
+      ${c.src === 'ucdp' ? `<p class="note">${t('cf.ucdpNote')}</p>` : ''}
+      <a class="btn ghost ucdp-link" href="https://ucdp.uu.se/conflict/${encodeURIComponent(c.ucdp)}" target="_blank" rel="noopener">${t('cf.ucdpLink')} ↗</a>`;
   }
 
   /** Türkçe arayüzde taraf adı: tüm devletlerin Türkçe adı varsa onları kullan */
@@ -634,18 +700,23 @@ export class ConflictMode implements Mode {
     if (!box || !c) return;
     const { t, formatYear } = this.ctx;
     const y = this.ctx.store.get().year;
+    const yu = this.right?.querySelector('.ucdp-year');
+    if (yu) {
+      const d = this.yearUcdp.filter(u => u.c === c.id).reduce((a, u) => a + u.d, 0);
+      yu.innerHTML = d ? `<span>${t('cf.ucdpYear', { y: formatYear(y) })}</span><b>${d.toLocaleString(this.ctx.store.get().lang === 'tr' ? 'tr-TR' : 'en-US')}</b>` : '';
+    }
     const now = c.k.filter(k => k[0] <= y && k[1] >= y);
     box.innerHTML = now.length ? `<h4>${t('cf.thisYear', { y: formatYear(y) })}</h4><ul class="moves now">${now.map(k => `<li><i class="arrow-mini" style="--c:${k[4] === c.att ? ATTACK : COUNTER}"></i><span>${esc(k[5] || '—')}</span><em>${esc(c.sides[k[4]] ? this.sideName(c.sides[k[4]]).split(/[,(—]/)[0].trim() : '')}</em></li>`).join('')}</ul>` : '';
   }
 
-  private async fillWiki(id: string, wiki: { en?: string; tr?: string }, name: string, img?: string, curatedSummary?: string): Promise<void> {
+  private async fillWiki(id: string, wiki: { en?: string; tr?: string }, name: string, img?: string, curatedSummary?: string, curated = false, qid?: string): Promise<void> {
     const lang = this.ctx.store.get().lang;
     const imgBox = this.right.querySelector('.card-img') as HTMLElement;
     const sumBox = this.right.querySelector('.card-summary') as HTMLElement;
-    const ws = await wikiSummary(wiki, name, lang);
+    const ws = await wikiSummary(wiki, name, lang, curated);
     if ((this.selectedBattle?.id ?? this.selected) !== id) return;
     const image = ws?.image || commonsThumb(img);
-    if (image) { imgBox.classList.remove('loading'); imgBox.innerHTML = `<img src="${esc(image)}" alt="" loading="lazy" referrerpolicy="no-referrer"/>`; }
+    if (image) { imgBox.classList.remove('loading'); imgBox.innerHTML = `<img src="${esc(image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.remove()"/>`; }
     else imgBox.remove();
     const parts: string[] = [];
     if (ws) {
@@ -655,6 +726,8 @@ export class ConflictMode implements Mode {
       if (a && ws.url) { a.href = ws.url; a.classList.remove('hidden'); }
     }
     if (curatedSummary && (!ws || lang === 'en')) parts.push(`<p class="muted">${esc(curatedSummary)}</p>`);
+    if (!ws && !curatedSummary) parts.push(`<p class="muted">${this.ctx.t('cf.noWiki')}</p>`);
+    if (!ws && qid) parts.push(`<p><a class="link-btn" href="https://www.wikidata.org/wiki/${encodeURIComponent(qid)}" target="_blank" rel="noopener">Wikidata ↗</a></p>`);
     sumBox.innerHTML = parts.join('') || '';
   }
 
@@ -680,6 +753,6 @@ export class ConflictMode implements Mode {
     this.right.querySelector('.cf-back')!.addEventListener('click', () => this.select(null));
     this.right.querySelector('.cf-parent')?.addEventListener('click', () => this.select(b.c, true));
     this.ctx.flyTo(b.at, Math.max(this.ctx.map.getZoom(), 4));
-    void this.fillWiki(b.id, b.wiki, b.n.en, b.img);
+    void this.fillWiki(b.id, b.wiki, b.n.en, b.img, undefined, false, b.id);
   }
 }

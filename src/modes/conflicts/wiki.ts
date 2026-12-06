@@ -29,19 +29,37 @@ async function search(lang: string, q: string): Promise<string | null> {
   return j?.[1]?.[0] ?? null;
 }
 
-export function wikiSummary(wiki: { en?: string; tr?: string } | undefined, fallbackName: string, lang: Lang): Promise<WikiSummary | null> {
-  const key = `${lang}|${wiki?.en}|${wiki?.tr}|${fallbackName}`;
+/** Arama sonucu, aranan adla gerçekten ilgili mi? (en az iki anlamlı sözcük ya da tamamı ortak olmalı) */
+function related(query: string, title: string): boolean {
+  const words = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(w => w.length > 2 && !['the', 'battle', 'war', 'siege', 'of', 'and'].includes(w));
+  const q = words(query), t = new Set(words(title));
+  const common = q.filter(w => t.has(w)).length;
+  return q.length > 0 && (common >= Math.min(2, q.length));
+}
+
+/**
+ * Wikipedia özeti. Yalnızca kaydın kendi Wikipedia başlığı kullanılır; başlığı olmayan kayıtlar için
+ * ada göre serbest arama yapılmaz (ör. "Battle of Nika" → Niğbolu gibi yanlış eşleşmeleri önlemek için).
+ * allowSearch: yalnızca elle doğrulanmış kayıtlarda, başlık bulunamazsa sıkı benzerlik denetimiyle arama.
+ */
+export function wikiSummary(wiki: { en?: string; tr?: string } | undefined, fallbackName: string, lang: Lang, allowSearch = false): Promise<WikiSummary | null> {
+  const key = `${lang}|${wiki?.en}|${wiki?.tr}|${fallbackName}|${allowSearch}`;
   if (!cache.has(key)) {
     cache.set(key, (async () => {
       try {
-        const en = wiki?.en || (await search('en', fallbackName));
+        if (!wiki?.en && !wiki?.tr && !allowSearch) return null;
+        const en = wiki?.en;
         if (lang === 'tr') {
           const trTitle = wiki?.tr || (en ? await langLink(en, 'tr') : null);
           if (trTitle) { const s = await rest('tr', trTitle); if (s) return s; }
         }
         if (en) { const s = await rest('en', en); if (s) return s; }
-        const found = await search('en', fallbackName);
-        return found ? await rest('en', found) : null;
+        if (wiki?.tr && lang !== 'tr') { const s = await rest('tr', wiki.tr); if (s) return s; }
+        if (allowSearch) {
+          const found = await search('en', fallbackName);
+          if (found && related(fallbackName, found)) return await rest('en', found);
+        }
+        return null;
       } catch { return null; }
     })());
   }
