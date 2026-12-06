@@ -16,11 +16,13 @@ export interface Conflict {
   cas?: string; sum?: string; ev?: [number, string][]; cur: 0 | 1; note?: string; pol: string[]; k: Strike[];
   h: LL[][]; // cephe alanları (gerçek muharebe yerlerinin tamponlanmış dışbükey örtüleri)
   ys?: number[]; src?: string; ucdp?: string; dead?: number; int?: number; // UCDP alanları
+  out?: { w?: 0 | 1 | 'd' | 'o'; tr?: string; en?: string; names?: { en: string; tr: string }[] }; // sonuç / kazanan
 }
 interface UcdpCell { k: 'u'; c: string; y0: number; y1: number; at: LL; d: number; n: number; a: string; b: string; w: string }
 interface Battle {
   k: 'b'; id: string; c: string | null; y0: number; y1: number; at: LL; n: { en: string; tr: string };
   wiki: { en?: string; tr?: string }; img?: string; p: string[]; f?: LL; att?: string; def?: string;
+  win?: { en: string; tr: string }[];
 }
 interface SearchItem { id: string; tr: string; en: string; aka: string[]; m: string[]; f?: number; t?: number; sub?: number; c: number }
 
@@ -82,6 +84,10 @@ extendDict({
   'cf.partOf': { tr: 'Bağlı olduğu savaş', en: 'Part of' },
   'cf.estimated': { tr: 'Ok yönü tahminidir: muharebe yeri hangi tarafın topraklarındaysa o taraf savunan sayıldı.', en: 'Arrow direction is estimated: the side whose territory contains the battle is treated as the defender.' },
   'cf.clearFocus': { tr: 'Odağı kaldır', en: 'Clear focus' },
+  'cf.winner': { tr: 'Kazanan', en: 'Victor' },
+  'cf.outcome': { tr: 'Sonuç', en: 'Outcome' },
+  'cf.inconclusive': { tr: 'Sonuçsuz / tartışmalı', en: 'Inconclusive / disputed' },
+  'cf.ongoingBadge': { tr: 'Sürüyor', en: 'Ongoing' },
   'cf.report': { tr: 'Hata bildir', en: 'Report an error' },
   'cf.noWiki': { tr: 'Bu kaydın Wikipedia maddesi yok.', en: 'This record has no Wikipedia article.' },
   'cf.ucdpOpt': { tr: 'UCDP olayları (1989+)', en: 'UCDP events (1989+)' },
@@ -644,10 +650,11 @@ export class ConflictMode implements Mode {
             ${lang === 'tr' && c.n.tr && c.n.en !== c.n.tr ? `<div class="card-alt">${esc(c.n.en)}</div>` : ''}
             <div class="card-years mono">${formatYear(c.s)}${c.e !== c.s ? ' – ' + (c.ongoing ? t('cf.ongoing') : formatYear(c.e)) : ''}</div>
             ${sides.length ? `<h4>${t('cf.sides')}</h4><div class="sides">${sides.map((s, i) => `
-              <div class="side ${i === c.att ? 'att' : ''}" style="--sc:${i === c.att ? ATTACK : COUNTER}">
-                ${i === c.att ? `<span class="att-badge">⚔ ${t('cf.attacker')}</span>` : ''}
+              <div class="side ${i === c.att ? 'att' : ''} ${c.out?.w === i ? 'won' : ''}" style="--sc:${i === c.att ? ATTACK : COUNTER}">
+                <div class="side-badges">${i === c.att ? `<span class="att-badge">⚔ ${t('cf.attacker')}</span>` : ''}${c.out?.w === i ? `<span class="win-badge">🏆 ${t('cf.winner')}</span>` : ''}</div>
                 <div class="side-name">${esc(this.sideName(s))}</div>
               </div>`).join('<div class="vs">vs</div>')}</div>` : ''}
+            ${this.outcomeBlock(c)}
             ${c.cas ? `<div class="kv"><span>${t('cf.casualties')}</span><b>${esc(c.cas)}</b></div>` : ''}
             ${this.ucdpBlock(c)}
             ${c.src === 'ucdp' ? '' : `<div class="card-summary"><p class="muted">${t('cf.loading')}</p></div>`}
@@ -673,6 +680,17 @@ export class ConflictMode implements Mode {
     this.refreshCardYear();
     if (c.src === 'ucdp') this.right.querySelector('.card-img')?.remove();
     else void this.fillWiki(c.id, c.wiki, c.n.en, c.img, c.sum, !!c.cur, c.qid);
+  }
+
+  private outcomeBlock(c: Conflict): string {
+    const o = c.out;
+    if (!o) return '';
+    const { t, tx } = this.ctx;
+    const lang = this.ctx.store.get().lang;
+    if (o.names?.length) return `<div class="outcome"><span class="win-badge">🏆 ${t('cf.winner')}</span><b>${esc(o.names.map(n => tx(n) || n.en).join(', '))}</b><small>Wikidata</small></div>`;
+    const badge = o.w === 'o' ? `<span class="out-badge ongoing">${t('cf.ongoingBadge')}</span>` : o.w === 'd' ? `<span class="out-badge">${t('cf.inconclusive')}</span>` : `<span class="win-badge">🏆 ${t('cf.winner')}: ${esc((c.sides[o.w as number] ? this.sideName(c.sides[o.w as number]) : '').split(/[,(—;]/)[0].trim())}</span>`;
+    const text = lang === 'tr' ? o.tr : o.en;
+    return `<div class="outcome"><div>${badge}</div>${text ? `<p>${esc(text)}</p>` : ''}</div>`;
   }
 
   private ucdpBlock(c: Conflict): string {
@@ -761,6 +779,7 @@ export class ConflictMode implements Mode {
             <h2>${esc(tx(b.n) || b.id)}</h2>
             <div class="card-years mono">${formatYear(b.y0)}</div>
             ${b.att ? `<div class="sides"><div class="side att" style="--sc:${GUESS}"><span class="att-badge">⚔ ${t('cf.attacker')}</span><div class="side-name">${esc(b.att)}</div></div><div class="vs">vs</div><div class="side" style="--sc:${COUNTER}"><div class="side-name">${esc(b.def || '')}</div></div></div><p class="note">${t('cf.estimated')}</p>` : (b.p.length ? `<h4>${t('cf.sides')}</h4><p>${esc(b.p.join(', '))}</p>` : '')}
+            ${b.win?.length ? `<div class="outcome"><span class="win-badge">🏆 ${t('cf.winner')}</span><b>${esc(b.win.map(n => tx(n) || n.en).join(', '))}</b><small>Wikidata</small></div>` : ''}
             ${parent ? `<div class="kv"><span>${t('cf.partOf')}</span><button class="link-btn cf-parent">${esc(tx(parent.n))}</button></div>` : ''}
             <div class="card-summary"><p class="muted">${t('cf.loading')}</p></div>
             <div class="card-actions"><a class="btn ghost cf-wiki hidden" target="_blank" rel="noopener">${t('cf.wiki')} ↗</a></div>

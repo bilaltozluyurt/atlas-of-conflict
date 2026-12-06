@@ -92,13 +92,23 @@ for (let i = 0; i < allIds.length; i += 250) {
   for (const r of rows) { const q = id(r.item.value); if (!parts.has(q)) parts.set(q, new Set()); parts.get(q).add(id(r.p.value)); }
   if (i % 5000 === 0) console.log(`katılımcılar: ${Math.min(i + 250, allIds.length)}/${allIds.length}`);
 }
-const pids = [...new Set([...parts.values()].flatMap(s => [...s]))];
+// Kazanan (P1346)
+const winners = new Map();
+for (let i = 0; i < allIds.length; i += 250) {
+  const rows = await cached(`p1346v_${i}`, `SELECT ?item ?w WHERE { VALUES ?item { ${allIds.slice(i, i + 250).map(x => 'wd:' + x).join(' ')} } ?item wdt:P1346 ?w . }`);
+  for (const r of rows) { const q = id(r.item.value); if (!winners.has(q)) winners.set(q, new Set()); winners.get(q).add(id(r.w.value)); }
+  if (i % 5000 === 0) console.log(`kazananlar: ${Math.min(i + 250, allIds.length)}/${allIds.length}`);
+}
+const pids = [...new Set([...[...parts.values()].flatMap(s => [...s]), ...[...winners.values()].flatMap(s => [...s])])];
 const plabels = {};
 for (let i = 0; i < pids.length; i += 300) {
-  const rows = await cached(`plabels_${i}`, `SELECT ?p ?en ?tr WHERE { VALUES ?p { ${pids.slice(i, i + 300).map(x => 'wd:' + x).join(' ')} } OPTIONAL { ?p rdfs:label ?en FILTER(LANG(?en)="en") } OPTIONAL { ?p rdfs:label ?tr FILTER(LANG(?tr)="tr") } }`);
+  const rows = await cached(`plabels2_${i}`, `SELECT ?p ?en ?tr WHERE { VALUES ?p { ${pids.slice(i, i + 300).map(x => 'wd:' + x).join(' ')} } OPTIONAL { ?p rdfs:label ?en FILTER(LANG(?en)="en") } OPTIONAL { ?p rdfs:label ?tr FILTER(LANG(?tr)="tr") } }`);
   for (const r of rows) plabels[id(r.p.value)] = { en: r.en?.value || null, tr: r.tr?.value || null };
 }
-for (const it of items.values()) it.participants = [...(parts.get(it.id) || [])].map(p => ({ id: p, ...(plabels[p] || { en: null, tr: null }) }));
+for (const it of items.values()) {
+  it.participants = [...(parts.get(it.id) || [])].map(p => ({ id: p, ...(plabels[p] || { en: null, tr: null }) }));
+  it.winners = [...(winners.get(it.id) || [])].map(p => ({ id: p, ...(plabels[p] || { en: null, tr: null }) }));
+}
 
 fs.writeFileSync(`${OUT_DIR}/conflicts.json`, JSON.stringify([...items.values()]));
 console.log(`Çatışmalar: ${items.size} kayıt → ${OUT_DIR}/conflicts.json`);

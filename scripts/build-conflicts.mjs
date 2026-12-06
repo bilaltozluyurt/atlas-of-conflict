@@ -13,6 +13,7 @@ import { MODERN_OVERLAY } from '../data-src/curated/modern-overlay.mjs';
 import { MODERN_WARS } from '../data-src/curated/modern-wars.mjs';
 import { POLITY_GROUPS, POLITY_TR } from '../data-src/polity-groups.mjs';
 import { OVERRIDES } from '../data-src/overrides.mjs';
+import { OUTCOMES } from '../data-src/curated/outcomes.mjs';
 
 const OUT = 'public/data/conflicts';
 fs.mkdirSync(`${OUT}/events`, { recursive: true });
@@ -197,6 +198,7 @@ if (fs.existsSync(WD)) {
       at: round(at), r: Math.round(Math.min(1800, Math.max(120, spread * 0.8))), att: 0,
       sides: [{ n: it.participants.map(p => p.tr || p.en).filter(Boolean).slice(0, 4).join(', '), p: parts }],
       wiki: { en: it.enTitle || undefined, tr: it.trTitle || undefined }, img: it.image || undefined, cur: 0, k: [],
+      ...(it.winners?.length ? { out: { names: it.winners.map(w => ({ en: w.en || w.tr || w.id, tr: w.tr || '' })) } } : {}),
     });
     wdStats.wars++;
   }
@@ -218,7 +220,8 @@ if (fs.existsSync(WD)) {
       }
     }
     const ev = { k: 'b', id: it.id, c: parent, y0: y, y1: it.end ?? y, at: round(it.coord), n: { en: it.en || it.enTitle || '', tr: it.tr || it.trTitle || '' },
-      wiki: { en: it.enTitle || undefined, tr: it.trTitle || undefined }, img: it.image || undefined, p: [] };
+      wiki: { en: it.enTitle || undefined, tr: it.trTitle || undefined }, img: it.image || undefined, p: [],
+      ...(it.winners?.length ? { win: it.winners.map(w => ({ en: w.en || w.tr || w.id, tr: w.tr || '' })) } : {}) };
     // Katılımcıların o yılki toprakları
     const active = it.participants.map(p => ({ side: -1, row: activeRow(p.id, y) })).filter(x => x.row);
     ev.p = active.map(x => x.row.n);
@@ -339,6 +342,13 @@ if (fs.existsSync(UC)) {
   }
   console.log('UCDP:', ucStats);
   fs.writeFileSync('.cache/ucdp-merges.json', JSON.stringify(ucMerges, null, 1));
+}
+
+// ─── Sonuçlar (kazanan): elle doğrulanmış savaşlar ───
+for (const [id, [w, tr, en]] of Object.entries(OUTCOMES)) {
+  const c = conflicts.get(id);
+  if (!c) { console.warn('sonuç: bilinmeyen savaş', id); continue; }
+  c.out = { w, tr, en };
 }
 
 // ─── 3) Çıktılar ───

@@ -6,6 +6,7 @@ import { ANCIENT_MEDIEVAL } from '../data-src/curated/ancient-medieval.mjs';
 import { MODERN_WARS } from '../data-src/curated/modern-wars.mjs';
 import { MODERN_OVERLAY } from '../data-src/curated/modern-overlay.mjs';
 import { POLITY_GROUPS, POLITY_TR } from '../data-src/polity-groups.mjs';
+import { OUTCOMES } from '../data-src/curated/outcomes.mjs';
 
 const polities = new Set(JSON.parse(fs.readFileSync('public/data/polities.json', 'utf8')).map(p => p.n));
 const errors = [], warns = [];
@@ -40,6 +41,8 @@ for (const o of MODERN_OVERLAY) {
 for (const g of POLITY_GROUPS) for (const m of g.members) if (!polities.has(m)) warns.push(`grup ${g.id}: "${m}" Cliopatria'da yok`);
 for (const n of Object.keys(POLITY_TR)) if (!polities.has(n)) warns.push(`POLITY_TR: "${n}" Cliopatria'da yok`);
 
+for (const id of ids) if (!OUTCOMES[id]) warns.push(`${id}: sonuç (kazanan) yazılmamış`);
+for (const [id, o] of Object.entries(OUTCOMES)) { if (!ids.has(id)) errors.push(`sonuç: bilinmeyen savaş ${id}`); if (![0, 1, 'd', 'o'].includes(o[0])) errors.push(`${id}: kazanan 0/1/'d'/'o' olmalı`); }
 warns.forEach(w => console.warn('uyarı:', w));
 errors.forEach(e => console.error('HATA:', e));
 console.log(`${ids.size} çekirdek çatışma denetlendi — ${errors.length} hata, ${warns.length} uyarı`);
